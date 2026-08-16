@@ -1,0 +1,17 @@
+octavia-loxilb-driver
+Copyright (c) NetLOX Inc and the octavia-loxilb-driver contributors
+
+This product includes software developed at NetLOX Inc.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+------------------------------------------------------------------------
+THIRD-PARTY VENDORED CONTENT
+------------------------------------------------------------------------
+
+3rdparty/loxilb/api/swagger.yml
+  LoxiLB REST API specification
+  Source:  https://github.com/loxilb-io/loxilb  (tag v0.9.8.8,
+           commit 1201600d4f171607ee98dbfed627740b88acddc5)
+  License: Apache-2.0
+  Copyright (c) 2022 NetLOX Inc
+  Vendored verbatim; see 3rdparty/loxilb/README.md for integrity hashes.

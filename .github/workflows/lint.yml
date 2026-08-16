@@ -1,0 +1,83 @@
+# .github/workflows/lint.yml - Phase 1 / Plan 02 / ARCH-03 lint gate. ruff TID251 + QUARANTINE.md drift check. Hard fail per D-08.
+#
+# Design constraint (PINNED across plan 02 tasks 2.1, 2.4, 2.5):
+# - tests/fixtures/quarantine_violation.py is NOT listed in pyproject.toml.
+# - The everyday lint step excludes it at the CLI level (preserves the negative
+#   probe's ability to fire TID251 when run directly).
+# - A separate targeted probe step asserts TID251 fires on the fixture every
+#   CI run — guards against accidental rule disable or ruff supply-chain regression.
+#
+# Submodule note (D-04 fork limitation):
+# - This workflow does NOT pass `submodules: recursive` to actions/checkout.
+#   Ruff already skips 3rdparty via [tool.ruff] extend-exclude in pyproject.toml.
+#   Keeping the lint workflow submodule-free means fork PRs can run lint
+#   (they cannot run submodule-check because SUBMODULE_PAT is not exposed to forks).
+
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ruff:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repo (no submodule)
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ruff
+        # RESEARCH.md Q4 recommendation: floor at ruff>=0.5.0.
+        # Pinned exact per Phase 3 REPO-04: unpinned ruff drifts the violation
+        # baseline as new rules are promoted to stable, making the gate
+        # non-deterministic. Bump deliberately with an accompanying cleanup.
+        run: pip install 'ruff==0.12.7'
+
+      - name: Lint everything (hard fail per D-08; fixture excluded at CLI level)
+        run: ruff check . --exclude tests/fixtures/quarantine_violation.py
+
+      - name: Negative-fixture probe (TID251 must fire on the fixture)
+        run: |
+          ruff check tests/fixtures/quarantine_violation.py 2>&1 | tee /tmp/neg.txt
+          grep -q TID251 /tmp/neg.txt || (echo 'TID251 did not fire on negative fixture - quarantine rule is broken' && exit 1)
+
+      - name: QUARANTINE.md drift gate (D-06 single-source-of-truth contract)
+        run: make quarantine-doc-check
+
+      - name: Codegen drift gate (Phase 14.6 SWAP-05)
+        # Pure `git diff --exit-code` over build/codegen/openapi-v3.yml + the generated
+        # _loxilb_api client. Needs no npx/pipx and no submodules (D-29), so it runs in
+        # the existing lint job at zero cost.
+        #
+        # SCOPE - measured, not assumed (Phase 14.6 Plan 06). `git diff` compares the
+        # WORKING TREE against the INDEX. On a fresh actions/checkout those are identical
+        # by construction, so this step catches:
+        #   YES - artifacts dirtied by an earlier step in this same job
+        #   YES - the local `make codegen && make codegen-check` developer loop
+        #   NO  - a hand-edit to the generated tree that was COMMITTED
+        #   NO  - a stale regeneration (committed client not matching the committed swagger)
+        # Catching those last two requires actually regenerating, which needs node+pipx and
+        # is what D-29 forbids in CI. Tracked in the phase's deferred-items.md; do not read
+        # a green tick here as proof that the committed client matches the vendored swagger.
+        run: make codegen-check
+
+      - name: Golden-fixture public-surface gate (Phase 14.6 SWAP-05)
+        # Unlike codegen-check above, this one DOES assert an invariant over committed
+        # content: the three tests/unit/schema/fixtures/*_l2aap.json goldens must carry
+        # exactly the PUBLIC LoxiLB serviceArguments/endpoints surface - no enterprise-only
+        # kv* / pd_* / chwbl_* / LLM / mTLS args, no ep_role / nixl_port endpoint fields.
+        # The schema tests catch the same regression only while the translator happens to
+        # disagree; this states the invariant directly and names the offending key.
+        # Stdlib-only, no repo imports, no deps - runs in a bare checkout.
+        run: python3 scripts/check_golden_fixture_surface.py

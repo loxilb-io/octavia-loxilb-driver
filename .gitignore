@@ -1,0 +1,168 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+# `make codegen`'s formatting stage passes `--no-cache`, but any other ruff invocation
+# drops a .ruff_cache/ next to the files it touched. This rule is what stops a stray
+# cache under octavia_loxilb_driver/_loxilb_api/ from being committed by accident and
+# breaking `make codegen-check`.
+.ruff_cache/
+# `build/` is ignored for setuptools wheel/sdist staging, but `build/codegen/`
+# holds the committed swagger -> OpenAPI 3.0 IR that CI's `make codegen-check` diffs.
+# `man gitignore`: a re-include cannot escape an ignored parent directory, so we
+# ignore individual children of build/ rather than the directory itself.
+build/*
+!build/codegen/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+# Leftover MagicMock directories from test isolation stash operations
+MagicMock/
+
+# Logs
+*.log
+logs/
+
+# Local development
+local.conf
+.env
+.envrc
+
+# Kolla-Ansible
+/etc/kolla/passwords.yml
+
+# Docker
+.docker/
+
+# Apple Silicon specific
+.DS_Store
+
+# AI Assistant directories
+# `man gitignore`: a re-include cannot escape an ignored parent DIRECTORY, which is why
+# build/* and 3rdparty/* below are written the same way. So ignore the CHILDREN of
+# .claude/ (settings.local.json is per-machine) and re-include .claude/skills/, which
+# CLAUDE.md names as a project-skills location and which must stay committable if it is
+# ever added. Add further `!.claude/<dir>/` lines here rather than reverting to `.claude/`.
+.claude/*
+!.claude/skills/
+.serena/
+
+a10-octavia/
+a10-octavia
+amphorae-octavia/
+
+*.qcow2
+
+# Vendored third-party source trees.
+# Ignore individual children of 3rdparty/ rather than the directory itself, so the
+# negations below can re-include the vendored public swagger — git does not descend
+# into an excluded DIRECTORY, which is the same reason the build/* rule above is
+# written that way.
+# Only 3rdparty/loxilb/{api/swagger.yml,README.md} are tracked;
+# every other 3rdparty subtree stays a local, untracked working copy — including any
+# legacy vendor clone predating the public-swagger migration, which no build step reads
+# any more.
+3rdparty/*
+!3rdparty/loxilb/
+3rdparty/loxilb/*
+!3rdparty/loxilb/api/
+3rdparty/loxilb/api/*
+!3rdparty/loxilb/api/swagger.yml
+!3rdparty/loxilb/README.md
+
+# Terraform smoke-trace working directory (ad-hoc; state and vars must never be committed)
+cicd/octavia-aws-testbed-smoke/terraform/.terraform/
+cicd/octavia-aws-testbed-smoke/terraform/.terraform.lock.hcl
+cicd/octavia-aws-testbed-smoke/terraform/terraform.tfstate
+cicd/octavia-aws-testbed-smoke/terraform/terraform.tfstate.backup
+cicd/octavia-aws-testbed-smoke/terraform/terraform.tfvars
+cicd/octavia-aws-testbed-smoke/terraform/*.tfvars
+cicd/octavia-aws-testbed-smoke/terraform/tfplan
+cicd/octavia-aws-testbed-smoke/terraform/.terraform.tfstate.lock.info
+
+# Only per-machine Claude Code overrides are ignored. `CLAUDE.md` and `AGENTS.md` are
+# TRACKED project instructions. Blanket `CLAUDE.md` / `CLAUDE-*.md` rules used to sit
+# here, added without explanation; they meant that deleting and regenerating CLAUDE.md
+# would silently drop it from version control. That is the already-tracked-files trap
+# described in the closing note at the bottom of this file. Do not re-introduce them.
+CLAUDE.local.md
+*.lock.*
+*.tfstate.*
+# Terraform state + secret-bearing var files, at any depth. These replaced an earlier
+# `terraform.tf*` rule, which also swallowed `terraform.tf` and `terraform.tfvars.example` -- the
+# example template is tracked today ONLY because cicd/octavia-aws-testbed/.gitignore:18
+# re-includes it, since a deeper .gitignore overrides a shallower one. The per-lab
+# .gitignore files under cicd/ stay authoritative for their own trees; these three lines
+# are the repo-wide safety net (`*.tfstate.*` above already covers .backup files).
+*.tfstate
+*.tfvars
+!*.tfvars.example
+terraform-provider-*
+# Two rules were deleted from this file on 2026-08-14 -- do not re-add either:
+#   `44*`         matched only .hypothesis/ and .ruff_cache/ entries that
+#                 .hypothesis/.gitignore:9 and the .ruff_cache/ rule near the top of this
+#                 file already cover; no file matching it was ever added to this repo.
+#   `config.json` was path-less, so it matched at ANY depth. The one file it actually hit
+#                 was a tracked configuration file inside this repository's planning
+#                 directory, shielded from disappearing solely by already being tracked --
+#                 the exact trap described in the closing note at the bottom of this file.
+#                 What it was originally meant to catch can no longer be reconstructed,
+#                 which is the whole argument for anchoring every rule you add here to a
+#                 path and explaining it on the line above.
+# Local codegraph MCP index (machine-specific, do not commit)
+.codegraph/
+.codex/
+
+# ---------------------------------------------------------------------------------------
+# CLOSING NOTE -- read this before adding any rule above, and especially before adding
+# one for this repository's planning directory.
+#
+# There is deliberately NO ignore rule for the planning directory, and its absence is the
+# point. Those files are already tracked, and git does not apply .gitignore to files it is
+# already tracking -- so such a rule would untrack exactly nothing. What it WOULD do is
+# silently swallow every file added under that directory afterwards.
+#
+# That is not hypothetical. A rule of precisely that shape sat in this file once, and
+# roughly fifty planning documents stayed out of version control for about two months
+# before anyone noticed, because `git add` reported success and `git status` showed a
+# clean tree the entire time. They were recovered by hand.
+#
+# Keeping unpublishable material out of any public copy of this repository is the job of
+# the publication tooling, which decides file by file what may be copied out. It is not
+# the job of this file, and an ignore rule here would deliver none of that protection
+# while re-arming the trap above. Do not add one.
+# ---------------------------------------------------------------------------------------

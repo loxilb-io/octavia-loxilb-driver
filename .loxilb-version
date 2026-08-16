@@ -1,0 +1,16 @@
+# CODEGEN INPUT PIN — the upstream loxilb-io/loxilb git tag that
+# 3rdparty/loxilb/api/swagger.yml was vendored from (Phase 14.6 SWAP-04 / D-05).
+#
+# THIS IS NOT THE RUNTIME VERSION ALLOWLIST.
+# It has nothing to do with octavia_loxilb_driver.common.constants.SUPPORTED_LOXILB_VERSIONS,
+# which maps the string returned by GET /netlox/v1/version to an internal adapter key.
+# The two records even have different SHAPES: this file holds a GIT TAG, which carries a
+# leading "v" (v0.9.8.8); the runtime string does NOT (upstream's Makefile does
+# `override VERSION:=$(patsubst v%,%,$(VERSION))`, so a v0.9.8.8 build reports "0.9.8.8").
+# Before Phase 14.6, "v6.0" happened to be both the enterprise git tag and an allowlist
+# key. That coincidence was load-bearing in nobody's design and this swap ends it.
+#
+# To bump: edit the tag below, re-download 3rdparty/loxilb/api/swagger.yml at that tag,
+# update 3rdparty/loxilb/README.md (commit SHA + sha256), run `make codegen`, and commit
+# the regenerated artifacts (`make codegen-check` must then be clean).
+v0.9.8.8

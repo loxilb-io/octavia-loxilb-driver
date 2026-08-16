@@ -1,0 +1,335 @@
+# setuptools>=64 is required for PEP 660 editable installs (`pip install -e .`).
+# Older setuptools (e.g. 59.6 on Ubuntu 22.04) lacks the build_editable hook and
+# fails editable installs with "build backend is missing the 'build_editable' hook".
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "octavia-loxilb-driver"
+dynamic = ["version"]
+description = "LoxiLB provider driver for OpenStack Octavia Load Balancer as a Service"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [
+    {name = "OpenStack Community", email = "openstack-discuss@lists.openstack.org"},
+]
+maintainers = [
+    {name = "OpenStack Community", email = "openstack-discuss@lists.openstack.org"},
+]
+keywords = ["openstack", "octavia", "loadbalancer", "loxilb"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: OpenStack",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Networking",
+]
+# Phase 3 PY-01: floor bumped to >=3.10; cap <3.13 (OpenStack 2025.1 Epoxy + 2025.2 Flamingo baseline).
+requires-python = ">=3.10,<3.13"
+# Phase 3 D-65: single-source dependency manifest. All runtime deps live HERE (was previously also in
+# requirements.txt / octavia_loxilb_driver/requirements.txt / octavia_loxilb_driver/setup.py).
+# Phase 3 PY-02: octavia-lib floor bumped to >=3.8.0 (DriverLibrary status push contract).
+# Phase 3 Pitfall 7 / RUNTIME-08: oslo.concurrency added for lockutils per-LB locking (Plan 03-04).
+dependencies = [
+    "alembic>=1.10",
+    "attrs>=22.0.0",
+    "cotyledon>=1.3.0",
+    "httpx>=0.24.0",
+    "keystoneauth1>=4.3.0",
+    "octavia-lib>=3.8.0",
+    "openstacksdk>=0.61.0",
+    "oslo.concurrency>=5.0.0",
+    "oslo.config>=8.0.0",
+    "oslo.db>=8.4.0",
+    "oslo.log>=4.4.0",
+    "oslo.messaging>=12.4.0",
+    "oslo.reports>=1.18.0",
+    "oslo.serialization>=4.1.0",
+    "oslo.utils>=4.8.0",
+    "pydantic>=2.6",
+    "python-barbicanclient>=5.1.0",
+    "python-dateutil>=2.8.0",
+    "python-neutronclient>=7.2.0",
+    "requests>=2.25.0",
+    "SQLAlchemy>=1.4.0",
+    "stevedore>=3.3.0",
+    "taskflow>=4.0.0",
+    "tenacity>=6.2.0",
+    "urllib3>=1.26.0",
+]
+
+[project.optional-dependencies]
+# Phase 3 D-65/D-66/D-67: black + isort + flake8 + pylint REPLACED by ruff + ruff-format + hacking + bandit.
+# Previous requirements-dev.txt content consolidated here.
+dev = [
+    "bandit>=1.8.0,<2.0",  # pinned narrow to keep the quality gate deterministic (Phase 14.3, like mypy)
+    "fixtures>=3.0.0",
+    "hacking>=7.0.0",
+    "hypothesis>=6.0",
+    "mock>=4.0.0",
+    "mypy>=2.1,<2.2",
+    "pre-commit>=2.15.0",
+    "pytest>=6.0",
+    "pytest-cov>=2.0",
+    "pytest-mock>=3.6.0",
+    "ruff>=0.5.0",
+    "testtools>=2.4.0",
+    "types-python-dateutil",
+]
+docs = [
+    "openstackdocstheme>=2.4.0",
+    "sphinx>=4.0",
+    "sphinx-rtd-theme>=1.0",
+    "sphinxcontrib-programoutput>=0.17",
+]
+
+[project.urls]
+Homepage = "https://github.com/loxilb-io/octavia-loxilb-driver"
+Documentation = "https://github.com/loxilb-io/octavia-loxilb-driver#readme"
+Repository = "https://github.com/loxilb-io/octavia-loxilb-driver.git"
+"Bug Reports" = "https://github.com/loxilb-io/octavia-loxilb-driver/issues"
+Changelog = "https://github.com/loxilb-io/octavia-loxilb-driver/blob/main/CHANGELOG.md"
+
+[project.entry-points."octavia.api.drivers"]
+loxilb = "octavia_loxilb_driver.driver.provider_driver:LoxiLBProviderDriver"
+
+[project.entry-points."oslo.config.opts"]
+octavia_loxilb_driver = "octavia_loxilb_driver.common.config:list_opts"
+
+[project.scripts]
+octavia-loxilb-controller-worker = "octavia_loxilb_driver.cmd.loxilb_controller_worker:main"
+octavia-loxilb-db-manage = "octavia_loxilb_driver.cmd.db_manage:main"
+octavia-loxilb-setup = "octavia_loxilb_driver.cmd.setup:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["octavia_loxilb_driver*"]
+# Tests are not part of the distributed package (keeps test fixtures + bloat out of
+# the public wheel/sdist).
+exclude = ["octavia_loxilb_driver.tests", "octavia_loxilb_driver.tests.*"]
+
+# The wheel previously shipped zero non-.py files: install/ and etc/ are data dirs with no
+# __init__.py, so packages.find skips them, and MANIFEST.in's `*.conf` glob never matched
+# `octavia.conf.sample`. README step 4 tells operators to copy the unit file out of
+# site-packages, so it MUST be in the wheel. Listed file-by-file on purpose:
+# install/octavia-loxilb-worker (LSB init script for a console script that no longer exists)
+# and install/install-octavia-loxilb (`pip install -e .` from the source tree) are DEAD and
+# must NOT be distributed.
+[tool.setuptools.package-data]
+octavia_loxilb_driver = [
+    "install/octavia-loxilb-controller-worker.service",
+    "etc/octavia.conf.sample",
+]
+"octavia_loxilb_driver.db" = ["alembic.ini"]
+"octavia_loxilb_driver.db.migrations" = ["script.py.mako"]
+
+[tool.setuptools.dynamic]
+version = {attr = "octavia_loxilb_driver.version.__version__"}
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra -q --strict-markers --strict-config"
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers = [
+    "integration: marks tests as real integration tests requiring a live LoxiLB container (deselect with -m 'not integration')",
+    "contract: marks offline version-contract tests that drive the adapter factory from recorded fixtures with no live stack (MATRIX-02 / D-08; deselect with -m 'not contract')",
+]
+
+[tool.coverage.run]
+source = ["octavia_loxilb_driver"]
+omit = [
+    "*/tests/*",
+    "*/test_*",
+    "setup.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+]
+
+# Phase 3 PY-01: mypy floor bumped to 3.10 (matches requires-python).
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+# Phase 14.3: no-untyped-def / untyped-decorator relaxed project-wide; RE-ENABLED strict
+# on driver/ + api/ via the override below (locked operator policy 2026-07-02).
+# check_untyped_defs STAYS true so real type errors surface everywhere (except _loxilb_api, tests).
+disallow_untyped_defs = false
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = false
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+warn_unreachable = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = [
+    "octavia_lib.*",
+    "octavia.*",
+    "oslo_config.*",
+    "oslo_log.*",
+    "oslo_utils.*",
+    "oslo_messaging.*",
+    "oslo_db.*",
+    "oslo_reports.*",
+    "tenacity.*",
+    "taskflow.*",
+    "requests.packages.*",
+]
+ignore_missing_imports = true
+
+# Phase 14.3: generated by openapi-python-client; never hand-edited (mirrors ruff extend-exclude).
+[[tool.mypy.overrides]]
+module = "octavia_loxilb_driver._loxilb_api.*"
+ignore_errors = true
+
+# Phase 14.3: tests relaxed (locked operator policy). Test helpers/fixtures are not the
+# Octavia<->LoxiLB contract surface; check_untyped_defs there is low-value churn.
+[[tool.mypy.overrides]]
+module = "octavia_loxilb_driver.tests.*"
+ignore_errors = true
+
+# Phase 14.3: strict annotation enforcement kept ONLY on the core hand-written Octavia<->LoxiLB
+# surface (driver + api). Locked operator policy 2026-07-02.
+[[tool.mypy.overrides]]
+module = [
+    "octavia_loxilb_driver.driver.*",
+    "octavia_loxilb_driver.api.*",
+]
+disallow_untyped_defs = true
+disallow_untyped_decorators = true
+
+# =============================================================================
+# Phase 3 / Plan 01 / REPO-04 (D-66) - Ruff toolchain.
+# Replaces Phase 1's TID251-only ruff config with full select rule set.
+# - target-version bumped from py38 (legacy black target) to py310 (requires-python floor).
+# - select expanded from ["TID251"] to ["E","F","I","UP","B","SIM","RUF","TID"] per D-66.
+# - per-file-ignores preserves the Phase 1 / Plan 02 / ARCH-03 TID251 quarantine allowlist
+#   AND adds the Phase 3 test-file waiver (S101 / PLR2004 / B018).
+# =============================================================================
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+extend-exclude = [
+    "build",
+    "dist",
+    ".eggs",
+    ".venv",
+    "3rdparty",
+    "octavia_loxilb_driver/_loxilb_api",
+]
+
+[tool.ruff.lint]
+# Phase 3 D-66: full standard rule set + TID for ARCH-03 quarantine continuation.
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "TID"]
+
+# E501 (line-too-long) is delegated to the formatter, which owns line length
+# ([tool.ruff.format]). Keeping it in the linter would flag long strings/URLs
+# the formatter cannot wrap, adding noise without value. Standard split:
+# formatter reflows code, linter enforces logic/imports/upgrades.
+ignore = ["E501"]
+
+# Phase 1 ARCH-03 quarantine - private octavia-server imports banned.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"octavia".msg = "Private octavia-server imports are quarantined. See QUARANTINE.md. Use octavia_lib.* instead, or add an entry to [tool.ruff.lint.per-file-ignores] AND [tool.quarantine.entries] in pyproject.toml."
+
+[tool.ruff.lint.per-file-ignores]
+# Phase 3 test waivers (D-66): tests may use assert/magic numbers/no-op
+# expressions, blind-exception asserts, and mutable class-level fixtures.
+# Both test trees are covered: the top-level tests/ and the packaged
+# octavia_loxilb_driver/tests/ (the latter was previously uncovered).
+"tests/**/*.py" = ["S101", "PLR2004", "B018", "B017", "RUF012"]
+"octavia_loxilb_driver/tests/**/*.py" = ["S101", "PLR2004", "B018", "B017", "RUF012"]
+# Phase 1 baseline allowlist - 18 files with 41 pre-existing private-octavia imports.
+# Each line MUST have a matching entry in [tool.quarantine.entries] below.
+# Verified by scripts/quarantine_check.py set-equality check.
+"octavia_loxilb_driver/cmd/db_manage.py" = ["TID251"]
+"octavia_loxilb_driver/cmd/loxilb_controller_worker.py" = ["TID251"]
+"octavia_loxilb_driver/common/config.py" = ["TID251"]
+"octavia_loxilb_driver/controller/controller_worker.py" = ["TID251"]
+"octavia_loxilb_driver/controller/queue/consumer.py" = ["TID251"]
+"octavia_loxilb_driver/controller/queue/endpoints.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/flow_utils.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/healthmonitor_flows.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/l7policy_flows.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/l7rule_flows.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/listener_flows.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/loadbalancer_flows.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/member_flows.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/flows/pool_flows.py" = ["TID251"]
+"octavia_loxilb_driver/controller/worker/tasks/database_tasks.py" = ["TID251"]
+"octavia_loxilb_driver/driver/pool_driver.py" = ["TID251"]
+"octavia_loxilb_driver/driver/provider_driver.py" = ["TID251"]
+# Phase 3 additions: architecture-mandated octavia-server couplings with no
+# octavia_lib equivalent (DB repositories, taskflow engine base, driver utils,
+# server config for tests). Each MUST have a matching [tool.quarantine.entries].
+"octavia_loxilb_driver/common/heartbeat_service.py" = ["TID251"]
+"octavia_loxilb_driver/strategy/amphora_style.py" = ["TID251"]
+"octavia_loxilb_driver/tests/unit/controller/test_controller_worker_session.py" = ["TID251"]
+"octavia_loxilb_driver/tests/unit/controller/test_pool_operating_status.py" = ["TID251"]
+"octavia_loxilb_driver/tests/unit/controller/worker/flows/test_listener_sg_wiring.py" = ["TID251"]
+"scripts/pkg-contract-complete.py" = ["TID251"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# Per-D-07 metadata: this table is the single source of truth for QUARANTINE.md.
+# scripts/quarantine_check.py reads this + per-file-ignores and asserts set equality.
+[tool.quarantine.entries]
+"octavia_loxilb_driver/cmd/db_manage.py" = { symbol = "octavia.common.service.prepare_service", replacement_plan = "Replace with direct oslo_config + oslo_log init", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/cmd/loxilb_controller_worker.py" = { symbol = "octavia.common.service.prepare_service", replacement_plan = "Replace with direct oslo_config + oslo_log + oslo_reports init", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/common/config.py" = { symbol = "octavia.common.constants", replacement_plan = "Vendor stable string constants into octavia_loxilb_driver.common.constants", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/controller_worker.py" = { symbol = "octavia.common.base_taskflow.BaseTaskFlowEngine + octavia.db.repositories + octavia.db.api", replacement_plan = "Own taskflow wrapper (Phase 3); replace octavia.db with ResourceMappingStore from Phase 2 MAP-01/02 (cross-cutting: Phase 3 for taskflow, Phase 2 for DB)", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/queue/consumer.py" = { symbol = "octavia.common.rpc + octavia.common.constants.RPC_NAMESPACE_CONTROLLER_AGENT", replacement_plan = "Thin RPC wrapper over oslo_messaging in octavia_loxilb_driver.common.rpc; vendor RPC_NAMESPACE constant", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/queue/endpoints.py" = { symbol = "octavia.common.constants.RPC_NAMESPACE_CONTROLLER_AGENT", replacement_plan = "Vendor constant into octavia_loxilb_driver.common.constants", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/flow_utils.py" = { symbol = "octavia.controller.worker.v2.flows.* + octavia.api.drivers.utils.provider_utils", replacement_plan = "Own flow factories under _loxilb_api + BackendStrategy (ARCH-01/02)", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/healthmonitor_flows.py" = { symbol = "octavia.controller.worker.v1.tasks.lifecycle_tasks", replacement_plan = "Reimplement the 1-2 lifecycle hooks we actually use", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/l7policy_flows.py" = { symbol = "octavia.controller.worker.v1.tasks.lifecycle_tasks", replacement_plan = "L7 path additionally raises UnsupportedOptionError (CONTRACT-02)", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/l7rule_flows.py" = { symbol = "octavia.controller.worker.v1.tasks.lifecycle_tasks", replacement_plan = "Same as l7policy_flows", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/listener_flows.py" = { symbol = "octavia.controller.worker.v1.tasks.lifecycle_tasks", replacement_plan = "Same as healthmonitor_flows", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/loadbalancer_flows.py" = { symbol = "octavia.common.exceptions", replacement_plan = "Map to octavia_lib.api.drivers.exceptions or LoxiLBDriverException", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/member_flows.py" = { symbol = "octavia.controller.worker.v1.tasks.lifecycle_tasks", replacement_plan = "Same as healthmonitor_flows", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/flows/pool_flows.py" = { symbol = "octavia.controller.worker.v1.tasks.lifecycle_tasks", replacement_plan = "Same as healthmonitor_flows", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/controller/worker/tasks/database_tasks.py" = { symbol = "octavia.db.repositories + octavia.db.api", replacement_plan = "Replace by ResourceMappingStore (Phase 2 MAP-01)", target_phase = "Phase 2", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/driver/pool_driver.py" = { symbol = "octavia.db.repositories", replacement_plan = "Replaced when MAP-01 lands (driver no longer queries DB directly)", target_phase = "Phase 2", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/driver/provider_driver.py" = { symbol = "octavia.common.rpc + octavia.common.constants", replacement_plan = "Thin RPC wrapper + vendor constants", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/common/heartbeat_service.py" = { symbol = "octavia.db.api + octavia.db.repositories", replacement_plan = "Replace octavia.db with ResourceMappingStore from Phase 2 MAP-01/02", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/strategy/amphora_style.py" = { symbol = "octavia.common.base_taskflow + octavia.api.drivers.utils + octavia.db.api + octavia.db.repositories", replacement_plan = "Own taskflow wrapper + flow factories (ARCH-01/02, Phase 3); replace octavia.db with ResourceMappingStore from Phase 2 MAP-01/02", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/tests/unit/controller/test_controller_worker_session.py" = { symbol = "octavia.common.config", replacement_plan = "Test-only; register server config via a test fixture shim once controller_worker owns its config init (Phase 3)", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/tests/unit/controller/test_pool_operating_status.py" = { symbol = "octavia.common.config", replacement_plan = "Test-only; register server config via a test fixture shim once controller_worker owns its config init (Phase 3)", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"octavia_loxilb_driver/tests/unit/controller/worker/flows/test_listener_sg_wiring.py" = { symbol = "octavia.common.config", replacement_plan = "Test-only; register server config via a test fixture shim once controller_worker owns its config init (Phase 3)", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+"scripts/pkg-contract-complete.py" = { symbol = "octavia", replacement_plan = "Packaging-contract gate script (not shipped code); drops the private-octavia probe when the driver no longer imports octavia-server", target_phase = "Phase 3", owner = "@<TBD-driver-lead>" }
+
+# =============================================================================
+# Plan 02 Task 2.6 - Non-import quarantine (doc-only, no ruff counterpart).
+# Entries here are NOT Python imports; they are broken entry points (CONTRACT-12,
+# deleted by Plan 06) and runtime-coupling items targeted for DriverLibrary
+# replacement in Phase 3 (RUNTIME-01/07/12). scripts/quarantine_check.py renders
+# these into a separate "## Non-import quarantine (doc-only)" section of
+# QUARANTINE.md; set-equality cross-check does NOT apply here by design.
+# =============================================================================
+[tool.quarantine.non_import_entries]
+"entrypoint:driver_agent.loxilb.deleted" = { symbol = "pyproject.toml [project.entry-points] octavia.driver_agent (deleted)", replacement_plan = "DELETED by Plan 06 - entry point was doubly broken (import path did not resolve, callable signature wrong). See analysis/02-RUNTIME-TOPOLOGY.md F3. v1 needs no provider_agent - the in-process provider driver is sufficient.", target_phase = "Phase 1", action = "DELETE", owner = "@<TBD-driver-lead>" }
+"runtime:octavia.common.rpc" = { symbol = "octavia.common.rpc.get_client / .cast - status update channel and worker cast pattern", replacement_plan = "REPLACE WITH octavia_lib.api.drivers.driver_lib.DriverLibrary.update_loadbalancer_status over /var/run/octavia/status.sock per RUNTIME-01. Imports live at provider_driver.py:14 and similar.", target_phase = "Phase 3", action = "REPLACE WITH DRIVERLIBRARY", owner = "@<TBD-driver-lead>" }
+"runtime:octavia.db.repositories" = { symbol = "octavia.db.repositories.* - Octavia DB direct queries", replacement_plan = "REPLACE WITH DriverLibrary calls per RUNTIME-07. Driver must not query Octavia DB directly; DriverLibrary is the contracted boundary.", target_phase = "Phase 3", action = "REPLACE WITH DRIVERLIBRARY", owner = "@<TBD-driver-lead>" }
+"runtime:octavia.db.api" = { symbol = "octavia.db.api.get_session - DB session helper", replacement_plan = "Removed when RUNTIME-07 lands (no more direct DB access from driver).", target_phase = "Phase 3", action = "REPLACE WITH DRIVERLIBRARY", owner = "@<TBD-driver-lead>" }
+"runtime:octavia.controller.worker.v2.flows" = { symbol = "octavia.controller.worker.v2.flows.* - amphora-style flow factories", replacement_plan = "REPLACE WITH driver-owned flow factories under controller/worker/flows/ per RUNTIME-12. Lazy-load or remove until Phase 3.", target_phase = "Phase 3", action = "REPLACE WITH DRIVERLIBRARY", owner = "@<TBD-driver-lead>" }
+"runtime:octavia.common.base_taskflow" = { symbol = "octavia.common.base_taskflow.BaseTaskFlowEngine", replacement_plan = "REPLACE WITH driver-owned taskflow engine wrapper per RUNTIME-12 (controller_worker.py:7 today). Removes the last private-octavia subclass.", target_phase = "Phase 3", action = "REPLACE WITH DRIVERLIBRARY", owner = "@<TBD-driver-lead>" }

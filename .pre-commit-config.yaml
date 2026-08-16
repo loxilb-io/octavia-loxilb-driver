@@ -1,0 +1,33 @@
+# Phase 3 / Plan 01 / D-65/D-66/D-67 - pre-commit hook config.
+# Replaces black + isort + flake8 + pylint with ruff + ruff-format. Adds mypy + keeps bandit.
+# Ordering: ruff-format BEFORE ruff (PATTERNS recommendation) so formatter writes don't conflict with --fix.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.4.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: check-merge-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.0
+    hooks:
+      - id: ruff-format
+      - id: ruff
+        args: [--fix]
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.10.0
+    hooks:
+      - id: mypy
+        additional_dependencies: ["pydantic>=2.6"]
+        exclude: ^tests/
+
+  - repo: https://github.com/pycqa/bandit
+    rev: 1.7.5
+    hooks:
+      - id: bandit
+        args: ["-r", "octavia_loxilb_driver/"]
+        exclude: octavia_loxilb_driver/tests/

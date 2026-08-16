@@ -1,0 +1,5 @@
+{
+  "_comment": "Recorded GET /version (LOXILB_VERSION_PATH = /netlox/v1/version) response for the SECOND LoxiLB version. Shape matches the vendored public swagger VersionGetEntry {version, buildInfo} (source of truth: 3rdparty/loxilb/api/swagger.yml, definitions key VersionGetEntry; the line anchor this citation previously carried was wrong even against the old enterprise swagger — it landed inside BfdEntry's properties, not at VersionGetEntry. Phase 14.6 D-10: cite the key, never a line). The 'version' field maps through constants.SUPPORTED_LOXILB_VERSIONS to the SECOND internal version key. This fixture is the ONLY validation of the second version (D-01: only the primary version runs live). Version/capability data ONLY — no sensitive values (T-06-04).",
+  "version": "v5.9",
+  "buildInfo": "loxilb-second-placeholder build (PLACEHOLDER pending D-06; re-record against the LoxiLB-team-confirmed second tag before MATRIX-02 final-green)"
+}

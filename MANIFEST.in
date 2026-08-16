@@ -1,0 +1,30 @@
+include README.md
+include LICENSE
+include CHANGELOG.md
+include CONTRIBUTING.md
+recursive-include octavia_loxilb_driver *.py
+recursive-include octavia_loxilb_driver *.yaml
+recursive-include octavia_loxilb_driver *.yml
+recursive-include octavia_loxilb_driver *.conf
+# Data files the wheel must ship (see [tool.setuptools.package-data] in pyproject.toml).
+# Listed explicitly, NOT as `install/*`: octavia-loxilb-worker and install-octavia-loxilb
+# are dead scripts and must stay out of the distribution. `*.conf` above does NOT match
+# `octavia.conf.sample`, which is why the sample was silently missing from every artifact.
+include octavia_loxilb_driver/install/octavia-loxilb-controller-worker.service
+include octavia_loxilb_driver/etc/octavia.conf.sample
+include octavia_loxilb_driver/db/alembic.ini
+include octavia_loxilb_driver/db/migrations/script.py.mako
+# NOTE: docs/ is intentionally NOT packaged — the docs tree holds internal
+# QA/CICD/testbed runbooks (live infra addresses, the LoxiLB gap register, design
+# notes) that must not ship in the public distribution; user docs live in the
+# GitHub repo. requirements*.txt were removed in Phase 3 (deps are in
+# pyproject.toml) — do not re-add include lines for them.
+# Tests belong to the source tree, not the distributed artifact.
+prune octavia_loxilb_driver/tests
+prune venv
+prune .git
+prune __pycache__
+global-exclude *.pyc
+global-exclude *.pyo
+global-exclude *~
+global-exclude .DS_Store

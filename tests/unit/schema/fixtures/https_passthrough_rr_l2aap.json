@@ -1,0 +1,99 @@
+{
+  "intent": {
+    "id": "lb-https-pt-001",
+    "name": "https-passthrough-rr-l2aap",
+    "description": null,
+    "project_id": "proj-001",
+    "vip_address": "10.0.0.102",
+    "vip_port_id": null,
+    "vip_subnet_id": null,
+    "vip_network_id": null,
+    "admin_state_up": true,
+    "flavor_id": null,
+    "availability_zone": null,
+    "additional_vips": [],
+    "listeners": [
+      {
+        "id": "listener-https-pt-001",
+        "project_id": "proj-001",
+        "protocol": "HTTPS",
+        "protocol_port": 443,
+        "connection_limit": -1,
+        "admin_state_up": true,
+        "default_tls_container_ref": null,
+        "insert_headers": {},
+        "l7policies": [],
+        "default_pool": {
+          "id": "pool-https-pt-001",
+          "name": "https-pt-pool",
+          "project_id": "proj-001",
+          "protocol": "HTTPS",
+          "lb_algorithm": "ROUND_ROBIN",
+          "admin_state_up": true,
+          "session_persistence": null,
+          "members": [
+            {
+              "id": "member-https-pt-001",
+              "project_id": "proj-001",
+              "pool_id": "pool-https-pt-001",
+              "address": "192.168.1.30",
+              "protocol_port": 8443,
+              "weight": 1,
+              "admin_state_up": true,
+              "backup": false,
+              "monitor_address": null,
+              "monitor_port": null,
+              "subnet_id": null
+            }
+          ],
+          "healthmonitor": {
+            "id": "hm-https-pt-001",
+            "project_id": "proj-001",
+            "pool_id": "pool-https-pt-001",
+            "type": "HTTPS",
+            "delay": 5,
+            "timeout": 3,
+            "max_retries": 3,
+            "max_retries_down": 3,
+            "admin_state_up": true,
+            "expected_codes": "200",
+            "http_method": null,
+            "url_path": null,
+            "domain_name": null
+          }
+        }
+      }
+    ]
+  },
+  "loxilb_transport": {
+    "serviceArguments": {
+      "externalIP": "10.0.0.102",
+      "port": 443,
+      "protocol": "tcp",
+      "sel": 0,
+      "monitor": true,
+      "probetype": "https",
+      "probeport": 8443,
+      "probeTimeout": 3,
+      "probeRetries": 3,
+      "name": "lb-https-pt-001"
+    },
+    "endpoints": [
+      {
+        "endpointIP": "192.168.1.30",
+        "weight": 1,
+        "targetPort": 8443
+      }
+    ]
+  },
+  "mapping_context": {
+    "lb-https-pt-001": {
+      "original_protocol": "HTTPS",
+      "octavia_id": "lb-https-pt-001",
+      "project_id": "proj-001",
+      "vip": "10.0.0.102",
+      "port": 443,
+      "admin_state_up": true
+    }
+  }
+}

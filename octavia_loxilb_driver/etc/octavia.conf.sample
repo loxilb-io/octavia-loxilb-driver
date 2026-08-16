@@ -1,0 +1,177 @@
+[DEFAULT]
+debug = True
+log_dir = /var/log/kolla/octavia
+log_file = octavia-api.log
+transport_url = rabbit://openstack:REPLACE_WITH_RABBITMQ_PASSWORD@127.0.0.1:5672//
+
+[api_settings]
+bind_host = 0.0.0.0
+bind_port = 9876
+enabled_provider_drivers = amphora:Amphora provider,loxilb:LoxiLB driver
+
+[certificates]
+ca_private_key_passphrase = REPLACE_WITH_CA_PRIVATE_KEY_PASSPHRASE
+ca_private_key = /etc/octavia/certs/server_ca.key.pem
+ca_certificate = /etc/octavia/certs/server_ca.cert.pem
+
+[driver_agent]
+# Do NOT add 'loxilb' here. The LoxiLB driver runs in-process inside octavia-api and
+# registers only an 'octavia.api.drivers' entry point - it ships no
+# 'octavia.driver_agent.provider_agents' entry point, so listing it here makes
+# octavia-driver-agent fail to load a provider agent that does not exist.
+# octavia-driver-agent itself MUST still be running: the driver pushes provisioning and
+# operating status through its status socket (octavia_lib's DriverLibrary). Without the
+# driver-agent, load balancers never leave PENDING_CREATE.
+enabled_provider_agents = amphora_agent
+
+[haproxy_amphora]
+server_ca = /etc/octavia/certs/server_ca.cert.pem
+client_cert = /etc/octavia/certs/client.cert-and-key.pem
+bind_port = 9443
+
+[database]
+connection = mysql+pymysql://octavia:REPLACE_WITH_DB_PASSWORD@127.0.0.1:3306/octavia
+# #40 DB connection-pool sizing for the LoxiLB controller worker.
+# The worker runs N cotyledon processes (loxilb.worker_threads) each with a
+# threading executor, so the pool must comfortably cover concurrent flows.
+# max_pool_size=1 starves the worker; keep a sane ceiling + overflow buffer.
+# The authoritative leak fix is context-managed DB sessions in
+# controller_worker.py (every db_apis.get_session() is now released
+# deterministically); these settings are the ceiling/resilience buffer.
+connection_recycle_time = 300
+max_pool_size = 30
+max_overflow = 60
+pool_timeout = 30
+use_db_reconnect = true
+max_retries = -1
+
+[service_auth]
+auth_url = http://127.0.0.1:5000
+auth_type = password
+username = octavia
+password = REPLACE_WITH_OCTAVIA_SERVICE_PASSWORD
+user_domain_name = Default
+project_name = service
+project_domain_name = Default
+cafile =
+memcache_security_strategy = ENCRYPT
+memcache_secret_key = REPLACE_WITH_MEMCACHE_SECRET_KEY
+memcached_servers = 127.0.0.1:11211
+
+[keystone_authtoken]
+service_type = load-balancer
+www_authenticate_uri = http://127.0.0.1:5000
+auth_url = http://127.0.0.1:5000
+auth_type = password
+project_domain_id = default
+user_domain_id = default
+project_name = service
+username = octavia
+password = REPLACE_WITH_OCTAVIA_SERVICE_PASSWORD
+cafile =
+region_name = RegionOne
+memcache_security_strategy = ENCRYPT
+memcache_secret_key = REPLACE_WITH_MEMCACHE_SECRET_KEY
+memcached_servers = 127.0.0.1:11211
+
+[health_manager]
+bind_port = 5555
+bind_ip = 127.0.0.1
+heartbeat_key = REPLACE_WITH_HEARTBEAT_KEY
+controller_ip_port_list = 127.0.0.1:5555
+stats_update_threads = 5
+health_update_threads = 5
+
+[controller_worker]
+amp_ssh_key_name = octavia_ssh_key
+amp_image_tag = amphora
+amp_image_owner_id = REPLACE_WITH_PROJECT_ID
+amp_boot_network_list = REPLACE_WITH_MGMT_NETWORK_ID
+amp_secgroup_list = REPLACE_WITH_SECURITY_GROUP_ID
+amp_flavor_id = REPLACE_WITH_AMPHORA_FLAVOR_ID
+client_ca = /etc/octavia/certs/client_ca.cert.pem
+network_driver = allowed_address_pairs_driver
+compute_driver = compute_nova_driver
+amphora_driver = amphora_haproxy_rest_driver
+amp_active_retries = 100
+amp_active_wait_sec = 2
+loadbalancer_topology = SINGLE
+
+[oslo_messaging]
+topic = octavia_prov
+rpc_thread_pool_size = 2
+
+[oslo_messaging_notifications]
+transport_url = rabbit://openstack:REPLACE_WITH_RABBITMQ_PASSWORD@127.0.0.1:5672//
+
+[oslo_messaging_rabbit]
+heartbeat_in_pthread = True
+
+[glance]
+region_name = RegionOne
+endpoint_type = internal
+ca_certificates_file =
+
+[neutron]
+region_name = RegionOne
+endpoint_type = internal
+ca_certificates_file =
+
+[nova]
+region_name = RegionOne
+endpoint_type = internal
+ca_certificates_file =
+
+# Every key below is an option the driver actually registers (see
+# octavia_loxilb_driver/common/config.py); unregistered keys are silently ignored by
+# oslo.config. Keep comments on their OWN lines: oslo.config does not strip a trailing
+# "# ..." from a value, so `nat_mode = FULLNAT  # ...` is read as the literal string
+# "FULLNAT  # ..." and aborts startup with ConfigFileValueError on choice-validated opts.
+[loxilb]
+# --- deployment topology ---
+# external = program an operator-managed LoxiLB cluster at api_endpoints
+# amphora_style = the driver boots a dedicated LoxiLB Nova VM per load balancer
+deployment_topology = external
+# SINGLE | ACTIVE_STANDBY | ACTIVE_ACTIVE
+default_topology = SINGLE
+# l2_aap | bgp
+vip_mode = l2_aap
+# SNAT | DNAT | FULLNAT | ONEARM
+nat_mode = FULLNAT
+
+# --- LoxiLB REST API ---
+# Required for deployment_topology = external (comma-separated for a cluster).
+# In amphora_style the driver discovers the endpoint of each VM it boots.
+api_endpoints = http://127.0.0.1:11111
+api_timeout = 30
+api_retries = 3
+api_use_ssl = false
+# none | password | token | tls
+# ('password' is the basic-auth value; it pairs with loxilb_username/loxilb_password)
+loxilb_auth_type = none
+debug_api_calls = false
+
+# --- controller-worker ---
+rpc_topic = loxilb_octavia
+
+# --- Octavia<->LoxiLB id mapping (must be writable by the octavia user) ---
+id_mapping_storage_path = /var/lib/octavia/loxilb_id_mappings.json
+
+# --- amphora_style only: driver-managed LoxiLB VM provisioning ---
+# image_id = REPLACE_WITH_LOXILB_GLANCE_IMAGE_ID
+# flavor_id = REPLACE_WITH_LOXILB_FLAVOR_ID
+# network_id = REPLACE_WITH_TENANT_NETWORK_ID
+# security_group_ids = REPLACE_WITH_SECURITY_GROUP_ID
+# key_name = octavia_ssh_key
+use_mgmt_network = true
+mgmt_network_id = REPLACE_WITH_MGMT_NETWORK_ID
+
+# --- OpenStack identity the driver uses for Nova/Neutron/Glance (amphora_style) ---
+# The runtime reads these from [loxilb]; [service_auth] alone is not sufficient.
+auth_url = http://127.0.0.1:5000
+auth_type = password
+username = octavia
+password = REPLACE_WITH_OCTAVIA_SERVICE_PASSWORD
+project_name = service
+user_domain_name = Default
+project_domain_name = Default

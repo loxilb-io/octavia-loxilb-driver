@@ -1,0 +1,68 @@
+# tests/contract/version-tags.yaml
+#
+# The version-pair PARAMETER consumed by the offline contract layer (MATRIX-02,
+# Plan 06-02) and, downstream, by the matrix config (Plans 06-03 / 06-05).
+#
+# This file is the SINGLE SWAP POINT for the two concrete LoxiLB version tags.
+# When the LoxiLB team confirms the real tags (decision D-06), update `tag` and
+# `digest` here and re-record the fixtures under tests/contract/fixtures/*/.
+#
+# === STATUS: MIXED — `oss` CONFIRMED, `primary`/`second` PLACEHOLDER (D-06 OPEN) ===
+# The `oss` slot (Phase 14.6 SWAP-06) is REAL and confirmed: `v0.9.8.8` is a
+# published loxilb-io/loxilb release tag and fixtures/OSS/capability.json holds a
+# genuinely recorded /version body. It is what the shipped driver resolves by
+# auto-discovery.
+#
+# D-06 remains OPEN for `primary`/`second` — blocked on the external LoxiLB team.
+# Under --auto standing authorization the placeholder pair (primary=v6.0 /
+# second=v5.9, matching the 06-01 local pins in common/constants.py) is kept here
+# to unblock local contract work. These are NOT confirmed production tags; since
+# Phase 14.6 they are documented in constants.py as PIN-ONLY SENTINELS reachable
+# only via an explicit `[loxilb] api_version` pin, never by discovery.
+#
+# Integrity (T-06-05): the mutable image/version tag must be pinned to an
+# immutable @sha256 digest before the downstream matrix config (Plan 03/05)
+# consumes it. RESOLVED for `oss` on 2026-08-13 (the SWAP-06 live gate captured
+# the digest from the real `docker pull`); still empty (TBD) for
+# `primary`/`second`, which are blocked on the same D-06 tag confirmation.
+#
+# Security (T-06-04): version/tag/digest metadata ONLY in this file — no
+# sensitive values (no auth material, no endpoints).
+
+# Whether the primary/second pair below are the LoxiLB-team-confirmed production
+# tags (true) or local placeholders pending D-06 (false). Downstream MATRIX-02
+# final-green MUST NOT proceed against placeholders. This top-level flag governs
+# the primary/second pair ONLY — the `oss` slot carries its own `confirmed: true`.
+confirmed: false
+
+# The PUBLIC OSS LoxiLB build (Phase 14.6 SWAP-06). Unlike primary/second below,
+# this pair is REAL and verified: the tag is a published loxilb-io/loxilb release
+# and the fixture holds a genuinely recorded /version body. The runtime string
+# carries NO leading "v" (upstream strips it); the git tag does.
+oss:
+  tag: "v0.9.8.8"          # loxilb-io/loxilb release tag (= .loxilb-version)
+  # T-06-05 RESOLVED 2026-08-13 by the SWAP-06 live gate. This is the multi-arch
+  # INDEX digest (manifest list), deliberately not a per-arch manifest digest, so
+  # it pins both published platforms: linux/amd64 and linux/arm64. The gate itself
+  # exercised the arm64 manifest (Apple Silicon Docker Desktop); amd64 was NOT run.
+  digest: "sha256:0cc067e5e9f548b058d62925bc7a3e5123dcb6a3134d52e9c76374a8b2763707"
+  version_key: "oss"       # internal key (constants.LOXILB_VERSION_KEY_OSS)
+  fixture: "fixtures/OSS/capability.json"
+  confirmed: true          # real published tag + LIVE-OBSERVED /version body
+
+# The primary (live) LoxiLB version. D-01: the 8-combo matrix runs live at this
+# version. Mirrors constants.LOXILB_PRIMARY_VERSION / LOXILB_VERSION_KEY_PRIMARY.
+primary:
+  tag: "v6.0"            # PLACEHOLDER pending D-06
+  digest: ""             # TBD — resolve mutable tag -> immutable @sha256 (T-06-05)
+  version_key: "v6.0"    # internal key (constants.SUPPORTED_LOXILB_VERSIONS)
+  fixture: "fixtures/PRIMARY/capability.json"
+
+# The second (prior-release) LoxiLB version. D-08: validated OFFLINE via the
+# contract layer only — never runs live. Mirrors constants.LOXILB_SECOND_VERSION
+# / LOXILB_VERSION_KEY_SECOND.
+second:
+  tag: "v5.9"            # PLACEHOLDER pending D-06
+  digest: ""             # TBD — resolve mutable tag -> immutable @sha256 (T-06-05)
+  version_key: "v5.9"    # internal key (constants.SUPPORTED_LOXILB_VERSIONS)
+  fixture: "fixtures/SECOND/capability.json"
