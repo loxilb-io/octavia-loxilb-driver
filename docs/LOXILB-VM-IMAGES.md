@@ -184,6 +184,21 @@ openstack image list | grep loxilb
 > `--min-ram 4096` gate which Nova flavors are eligible; the stock `m1.medium`
 > (2 vCPU / 4096 MB / 40 GB) satisfies both.
 
+> **Visibility matters for `amphora_style`.** Registered without `--public`, the image is
+> resolvable only by the project that registered it. The driver boots LoxiLB VMs as the
+> identity in `[loxilb]` (typically `octavia` in the `service` project), so it fails with
+> `No Image found for loxilb-<TAG>-ubuntu-22.04-amd64`. Either add `--public` to the
+> command above (cloud-admin only), or share the image with that project:
+>
+> ```bash
+> openstack image add project <image-id> <driver-project-id>
+> # then, as the driver identity:
+> openstack image set --accept <image-id>
+> ```
+>
+> This is one of three identity prerequisites — see
+> [docs/INSTALL.md](INSTALL.md#prerequisites-resources-must-be-visible-to-the-driver-identity).
+
 **3. Set Image Properties:**
 ```bash
 # Add metadata for better identification

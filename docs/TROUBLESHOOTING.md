@@ -251,13 +251,19 @@ export OS_PASSWORD=password
 
 **B. Insufficient Privileges:**
 ```bash
-# Ensure user has admin role (needed for Octavia)
-openstack role add --user <USER> --project <PROJECT> admin
-
-# Or create service user
-openstack user create --project service --password <PASS> octavia-loxilb
-openstack role add --user octavia-loxilb --project service admin
+# The driver identity ([loxilb] username / project_name) needs a role in its own project
+# to call Nova, Glance and Neutron for amphora_style VM provisioning. `member` is
+# sufficient - prefer it over `admin`.
+openstack role add --user octavia --project service member
 ```
+
+Typical symptoms of the missing role are 403s such as
+`Policy doesn't allow os_compute_api:servers:detail to be performed.` and
+`You are not authorized to complete get_images action.`
+
+The role is only one of three identity prerequisites — the Glance image must also be
+visible to that project, and the security group must live inside it. The full list is in
+[docs/INSTALL.md](INSTALL.md#prerequisites-resources-must-be-visible-to-the-driver-identity).
 
 ### 6. Configuration Issues
 

@@ -57,7 +57,8 @@ Flamingo** support).
 
 Authoritative state lives in Octavia's database; LoxiLB owns runtime LB-service
 state. The driver keeps an Octavia↔LoxiLB ID mapping (LoxiLB has no unique IDs for
-sub-resources) persisted to `id_mapping_storage_path`.
+sub-resources) in its own tables in the Octavia database, created by
+`octavia-loxilb-db-manage upgrade head`.
 
 ---
 
@@ -100,15 +101,11 @@ Octavia worker run from** (so the entry points are discoverable):
 pip install octavia-loxilb-driver
 ```
 
-> **Version note.** These instructions describe **1.1.0** (this repository). The latest
-> release published to PyPI at the time of writing is **1.0.3**, which predates the
-> `octavia-loxilb-db-manage` console script and the driver's database migrations. Check
-> with `pip show octavia-loxilb-driver`; if you get anything older than 1.1.0, install
-> from source instead:
->
-> ```bash
-> pip install "git+https://github.com/loxilb-io/octavia-loxilb-driver.git@main"
-> ```
+> **Version note.** These instructions describe **1.1.0**, which is what a plain
+> `pip install octavia-loxilb-driver` installs today. 1.1.0 is the floor: anything older
+> predates the `octavia-loxilb-db-manage` console script and the driver's database
+> migrations. Confirm with `pip show octavia-loxilb-driver` and run
+> `pip install -U octavia-loxilb-driver` if you inherited an older install.
 
 Containerized control planes (Kolla-Ansible, OpenStack-Helm, TripleO) must install
 the package into the Octavia API/worker container images (or a persistent overlay),
@@ -119,8 +116,8 @@ sudo docker exec -u root octavia_api    /var/lib/kolla/venv/bin/pip install octa
 sudo docker exec -u root octavia_worker /var/lib/kolla/venv/bin/pip install octavia-loxilb-driver
 ```
 
-The version note above applies here too — check `pip show octavia-loxilb-driver` inside
-each container and fall back to the `git+https://...` install if it reports < 1.1.0.
+The 1.1.0 floor above applies here too — check `pip show octavia-loxilb-driver` inside
+each container and `pip install -U octavia-loxilb-driver` if it reports anything older.
 
 ### Console scripts
 
@@ -142,7 +139,7 @@ In `/etc/octavia/octavia.conf`:
 
 ```ini
 [api_settings]
-enabled_provider_drivers = amphora:Amphora provider,loxilb:LoxiLB provider driver
+enabled_provider_drivers = amphora:The Octavia Amphora driver.,loxilb:The LoxiLB provider driver.
 ```
 
 > The LoxiLB driver runs **in-process** inside `octavia-api`; it does **not** require
@@ -179,8 +176,11 @@ loxilb_auth_type = none
 # --- Controller-worker RPC ---
 rpc_topic = loxilb_octavia
 
-# --- ID-mapping persistence (must be writable by the octavia user) ---
-id_mapping_storage_path = /var/lib/octavia/loxilb_id_mappings.json
+# --- Octavia/LoxiLB ID mappings ---
+# Nothing to configure: they live in the driver's own database tables, created by
+# `octavia-loxilb-db-manage upgrade head`. id_mapping_storage_path is DEPRECATED and is
+# only the source path for the optional one-time JSON-to-database migration; it is never
+# written at runtime.
 
 # --- amphora_style: driver-managed LoxiLB VM provisioning ---
 image_id = <glance id of the LoxiLB VM image>
@@ -217,6 +217,13 @@ project_name = service
 user_domain_name = Default
 project_domain_name = Default
 ```
+
+> **These credentials are not enough on their own.** `amphora_style` boots the Nova VMs
+> as this identity, so the image, flavor, networks, and security group configured in
+> `[loxilb]` above must be resolvable by it, in its project. The role assignment, Glance
+> image sharing, and security-group placement are install prerequisites, not
+> troubleshooting — see
+> [docs/INSTALL.md — Prerequisites: resources must be visible to the driver identity](docs/INSTALL.md#prerequisites-resources-must-be-visible-to-the-driver-identity).
 
 A complete, deployment-focused walkthrough is in [docs/INSTALL.md](docs/INSTALL.md).
 A full sample config ships inside the installed package — print its path with the

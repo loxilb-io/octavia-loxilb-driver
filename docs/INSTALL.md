@@ -64,15 +64,13 @@ sudo <octavia-venv>/bin/pip install -U "setuptools>=64" wheel
 sudo <octavia-venv>/bin/pip install octavia-loxilb-driver
 ```
 
-> **Version note.** This guide describes **1.1.0** (the version in this repository). The
-> latest release published to PyPI at the time of writing is **1.0.3**, which predates the
-> `octavia-loxilb-db-manage` console script and the database migrations in §3. Confirm with
-> `<octavia-venv>/bin/pip show octavia-loxilb-driver`; if it reports anything older than
-> 1.1.0, install from source instead:
->
-> ```bash
-> sudo <octavia-venv>/bin/pip install "git+https://github.com/loxilb-io/octavia-loxilb-driver.git@main"
-> ```
+> **Version note.** This guide describes **1.1.0**, which is what
+> `sudo <octavia-venv>/bin/pip install octavia-loxilb-driver` installs today. 1.1.0 is the
+> floor: anything older predates the `octavia-loxilb-db-manage` console script and the
+> database migrations in §3. Confirm with
+> `<octavia-venv>/bin/pip show octavia-loxilb-driver`, and run
+> `sudo <octavia-venv>/bin/pip install -U octavia-loxilb-driver` if it reports anything
+> older.
 
 **From a release wheel** (offline / pre-release):
 
@@ -171,7 +169,8 @@ vip_mode            = l2_aap
 # --- driver internals ---
 rpc_topic               = loxilb_octavia
 worker_threads          = 4
-id_mapping_storage_path = /var/lib/octavia/loxilb_id_mappings.json
+# id_mapping_storage_path is DEPRECATED - it is only the source path for the optional
+# one-time JSON-to-database migration, never a runtime store. Leave it unset.
 ```
 
 > **INI note:** oslo.config does **not** strip trailing `#` comments. Writing
@@ -183,8 +182,10 @@ id_mapping_storage_path = /var/lib/octavia/loxilb_id_mappings.json
 > value. Every comment above is on its own line for exactly this reason — keep it that way
 > when you copy the block.
 
-> `id_mapping_storage_path` must be a directory writable by the user the
-> controller-worker runs as (the `octavia` service user).
+> The driver's Octavia/LoxiLB id mappings and locks live in its own tables in the Octavia
+> database (§3), not in a file. `id_mapping_storage_path` is a deprecated migration
+> *source* only - see `migrate_legacy_mappings` if you are upgrading from a release that
+> predates those tables.
 
 ### 4c. External topology (`deployment_topology = external`)
 
@@ -205,6 +206,66 @@ pool and never tries to provision Nova VMs.
 
 The driver boots LoxiLB VMs via Nova, so it needs a Glance image, a flavor, the
 networks/security groups to attach, and credentials to call Nova/Neutron.
+
+#### Prerequisites: resources must be visible to the driver identity
+
+`amphora_style` boots the Nova VMs as the identity configured at the bottom of the block
+below (`username` / `project_name` — `octavia` in the `service` project). Every resource
+id you write into `[loxilb]` (`image_id`, `flavor_id`, `network_id`, `mgmt_network_id`,
+`security_group_ids`) must therefore be resolvable **by that identity, in that project**.
+Prepare the following before creating your first load balancer; otherwise it fails with a
+403 or a "not found" naming a resource you can see perfectly well as admin.
+
+**1. Give the identity a role in its project.** A service user often carries only the
+`service` role, which is not enough to call Nova and Glance. As a cloud admin:
+
+```bash
+openstack role add --user octavia --project service member
+```
+
+Without it the controller-worker logs 403s such as
+`Policy doesn't allow os_compute_api:servers:detail to be performed.` and
+`You are not authorized to complete get_images action.`
+
+**2. Make the Glance image visible to that project.** An image registered without
+`--public` stays resolvable only by the project that registered it, and the driver
+reports `No Image found for <image-name>`. Either register it with `--public` (see
+[docs/LOXILB-VM-IMAGES.md](LOXILB-VM-IMAGES.md)), or share it explicitly:
+
+```bash
+openstack image add project <image-id> <service-project-id>
+# then, as the driver identity, accept the shared image:
+openstack image set --accept <image-id>
+```
+
+**3. Create the security group inside that project.** Neutron security groups cannot be
+shared across projects, so a group created elsewhere yields
+`Unable to find security_group with name or id '<sg-id>'`. Create it as the driver
+identity (or, as admin, with `--project service`) and open the LoxiLB API port plus the
+ports your VIPs will serve:
+
+```bash
+SG_ID=$(openstack security group create --project service loxilb-lb-sec-grp -f value -c id)
+openstack security group rule create --project service --protocol tcp --dst-port 11111 "$SG_ID"
+# one rule per listener port you will serve (80 matches the smoke test in §6):
+openstack security group rule create --project service --protocol tcp --dst-port 80 "$SG_ID"
+echo "$SG_ID"   # -> security_group_ids
+```
+
+DevStack's own `lb-mgmt-sec-grp` does **not** work here: it opens only 22 and 9443, not
+11111.
+
+**4. Pick a flavor that clears the image's minimums.** `flavor_id` needs at least 4 GB RAM
+and 40 GB disk. Flavors are cloud-wide, so no per-project step is required; the stock
+DevStack `m1.medium` (2 vCPU / 4096 MB / 40 GB) satisfies both:
+
+```bash
+openstack flavor show m1.medium -f value -c id
+```
+
+> **Networks.** In the verified DevStack run, `network_id` and `mgmt_network_id` pointing
+> at networks owned by another project needed no extra step. Confirm both are visible to
+> the driver identity before you start, but expect no action there.
 
 ```ini
 [loxilb]
